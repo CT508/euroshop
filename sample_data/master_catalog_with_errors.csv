@@ -1,0 +1,7 @@
+brand;mpns;eans;title;category;unit_type;unit_quantity;description;image_urls
+Epson;C13T44J640;2000000000084;Epson T44J6 Vivid Light Magenta 700 ml;Blæk;ml;700;Gyldig række.;
+Epson;C13T44J740;2000000000085;Epson T44J7 Light Black 700 ml;Blæk;ml;700;Forkert kontrolciffer i EAN.;
+;C13T44J840;2000000000091;Epson T44J8 Matte Black 700 ml;Blæk;ml;700;Brand mangler.;
+Epson;C13T44J940;2000000000107|2000000000114|2000000000121|2000000000015;Epson T44J9 Light Light Black 700 ml;Blæk;ml;700;Fire EAN – maks tre.;
+Epson;C13T44JA40;;Epson T44JA Orange 700 ml;Blæk;liter;700;Ugyldig enhed.;
+Epson;C13T44J640;;Epson T44J6 dublet;Blæk;ml;700;Samme producentnummer som linje 2.;
