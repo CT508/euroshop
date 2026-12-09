@@ -83,7 +83,10 @@ CREATE TABLE IF NOT EXISTS shop_feeds (
     country         TEXT NOT NULL,
     active          INTEGER NOT NULL DEFAULT 1,
     last_matched    INTEGER,                    -- antal match ved sidste gode kørsel
-    last_success_at TEXT
+    last_success_at TEXT,
+    etag            TEXT,                       -- til 'er feedet ændret?'-forespørgsler
+    last_modified   TEXT,
+    last_file_hash  TEXT                        -- SHA-256 af sidst importerede fil
 );
 
 
@@ -112,7 +115,7 @@ CREATE TABLE IF NOT EXISTS feed_runs (
     feed_id       INTEGER NOT NULL REFERENCES shop_feeds(id) ON DELETE CASCADE,
     started_at    TEXT NOT NULL DEFAULT (datetime('now')),
     finished_at   TEXT,
-    status        TEXT NOT NULL DEFAULT 'running',   -- ok | blocked | failed
+    status        TEXT NOT NULL DEFAULT 'running',   -- ok | unchanged | blocked | failed
     message       TEXT,
     rows_total    INTEGER DEFAULT 0,
     matched       INTEGER DEFAULT 0,

@@ -29,7 +29,7 @@ from urllib.parse import parse_qs, quote, urlparse
 from . import db
 from .countries import EU_COUNTRIES, country_name, normalize_country, parse_country_list
 from .feed_import import FeedReport, add_feed, create_shop, import_feed, set_delivery_countries
-from .feeds import FeedError, fetch_feed
+from .nightly import run_feed
 from .master_import import MAX_UPLOAD_BYTES, ImportReport, import_master_csv, template_csv
 from .normalize import display_gtin
 from .pricing import format_money, lowest_prices, offers_for_product
@@ -434,8 +434,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def post_feed_run(self, feed_id: int, mode: str):
         conn = self.conn()
-        feed = conn.execute("SELECT * FROM shop_feeds WHERE id=?", (feed_id,)).fetchone()
-        if not feed:
+        if not conn.execute("SELECT 1 FROM shop_feeds WHERE id=?", (feed_id,)).fetchone():
             return self.send(404, self.page("Ikke fundet", "<p>Feedet findes ikke.</p>"))
         tmp = None
         try:
@@ -446,18 +445,19 @@ class Handler(BaseHTTPRequestHandler):
                 fd, tmp = tempfile.mkstemp(suffix=".feed")
                 with os.fdopen(fd, "wb") as out:
                     out.write(form[1]["file"][1])
+                outcome = run_feed(conn, feed_id, tmp)
             else:
                 self.read_form(64 * 1024)
-                tmp = fetch_feed(feed["url"])
-            report = import_feed(conn, feed_id, tmp)
-            notice = render_feed_report(report)
-        except FeedError as exc:
-            conn.execute("INSERT INTO feed_runs (feed_id, status, message, finished_at) "
-                         "VALUES (?, 'failed', ?, datetime('now'))", (feed_id, f"Hentning fejlede: {exc}"))
-            notice = f'<div class="err"><strong>Feed fejlede:</strong> {esc(exc)}</div>'
+                outcome = run_feed(conn, feed_id)
         finally:
             if tmp and os.path.exists(tmp):
                 os.remove(tmp)
+        if outcome.report is not None:
+            notice = render_feed_report(outcome.report)
+        elif outcome.status == "unchanged":
+            notice = f'<div class="ok"><strong>Feedet er uændret</strong> ({esc(outcome.message)}) – eksisterende priser er bekræftet.</div>'
+        else:
+            notice = f'<div class="err"><strong>Feed fejlede:</strong> {esc(outcome.message)}</div>'
         self.send(200, self.page("Leverandører", self.shops_page(notice)))
 
     def run_page(self, run_id: int):

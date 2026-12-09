@@ -6,7 +6,7 @@ For hver shop, der leverer til kundens land:
       - OSS-shop:      nettopris × (1 + kundelandets moms)
       - ikke-OSS-shop: prisen inkl. shoppens egen moms (samme pris i alle lande)
   * Til sidst omregnes til kundelandets valuta via EUR (ECB-kurser).
-Alle priser er ekskl. fragt.
+Alle priser er ekskl. fragt. Tilbud, der ikke er bekræftet inden for STALE_HOURS, vises ikke.
 """
 
 from dataclasses import dataclass
@@ -15,6 +15,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from .countries import currency_for
 
 CENT = Decimal("0.01")
+STALE_HOURS = 48     # tilbud der ikke er bekræftet af et feed i 48 timer, vises ikke
 
 
 @dataclass
@@ -66,9 +67,10 @@ def offers_for_product(conn, product_id: int, dest: str) -> list[PricedOffer]:
         """SELECT o.*, s.name AS shop_name, s.home_country, s.oss
            FROM offers o JOIN shops s ON s.id = o.shop_id
            WHERE o.product_id = ? AND s.active = 1
+             AND o.updated_at >= datetime('now', ?)
              AND EXISTS (SELECT 1 FROM shop_delivery_countries d
                          WHERE d.shop_id = s.id AND d.country = ?)""",
-        (product_id, dest)).fetchall()
+        (product_id, f"-{STALE_HOURS} hours", dest)).fetchall()
 
     by_shop: dict[int, list] = {}
     for r in rows:

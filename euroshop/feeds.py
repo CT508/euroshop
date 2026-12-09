@@ -11,12 +11,14 @@ XML læses sikkert: ingen eksterne entiteter, ingen netværk, DOCTYPE med ENTITY
 
 import csv
 import gzip
+import hashlib
 import ipaddress
 import os
 import re
 import shutil
 import socket
 import tempfile
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -250,20 +252,46 @@ class _SafeRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def fetch_feed(url: str, dest_dir: str | None = None) -> str:
-    """Henter et feed til en midlertidig fil (pakker gzip ud). Returnerer stien."""
+@dataclass
+class FetchResult:
+    path: str | None          # None = ikke ændret siden sidst (HTTP 304)
+    etag: str | None = None
+    last_modified: str | None = None
+
+
+def fetch_feed(url: str, dest_dir: str | None = None, etag: str | None = None,
+               last_modified: str | None = None) -> FetchResult:
+    """Henter et feed til en midlertidig fil (pakker gzip ud).
+
+    Med etag/last_modified fra sidste hentning spørges serveren, om filen er ændret.
+    Svarer den 304, hentes intet, og FetchResult.path er None.
+    """
     _assert_public_host(url)
     opener = urllib.request.build_opener(_SafeRedirect)
-    req = urllib.request.Request(url, headers={
-        "User-Agent": "EuroshopFeedBot/0.1 (+prissammenligning)",
-        "Accept-Encoding": "gzip",
-    })
+    headers = {"User-Agent": "EuroshopFeedBot/0.1 (+prissammenligning)", "Accept-Encoding": "gzip"}
+    if etag:
+        headers["If-None-Match"] = etag
+    if last_modified:
+        headers["If-Modified-Since"] = last_modified
+    req = urllib.request.Request(url, headers=headers)
     fd, raw_path = tempfile.mkstemp(prefix="feed_", suffix=".raw", dir=dest_dir)
     total = 0
     try:
-        with opener.open(req, timeout=FETCH_TIMEOUT) as resp, os.fdopen(fd, "wb") as out:
+        try:
+            resp = opener.open(req, timeout=FETCH_TIMEOUT)
+        except urllib.error.HTTPError as exc:
+            if exc.code == 304:
+                os.close(fd)
+                os.remove(raw_path)
+                return FetchResult(None, etag, last_modified)
+            raise FeedError(f"Serveren svarede {exc.code} {exc.reason}") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise FeedError(f"Kunne ikke hente feedet: {exc}") from exc
+        with resp, os.fdopen(fd, "wb") as out:
             if resp.status != 200:
                 raise FeedError(f"Serveren svarede {resp.status}")
+            new_etag = resp.headers.get("ETag")
+            new_lm = resp.headers.get("Last-Modified")
             while True:
                 chunk = resp.read(1024 * 1024)
                 if not chunk:
@@ -281,9 +309,50 @@ def fetch_feed(url: str, dest_dir: str | None = None) -> str:
             with gzip.open(raw_path, "rb") as src, open(out_path, "wb") as dst:
                 shutil.copyfileobj(src, dst, 1024 * 1024)
             os.remove(raw_path)
-            return out_path
-        return raw_path
+            return FetchResult(out_path, new_etag, new_lm)
+        return FetchResult(raw_path, new_etag, new_lm)
     except Exception:
         if os.path.exists(raw_path):
             os.remove(raw_path)
         raise
+
+
+def file_sha256(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+# --------------------------------------------------------------------------- ECB-kurser
+
+ECB_DAILY_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+
+
+def parse_ecb_rates(xml_bytes: bytes) -> tuple[str, dict[str, str]]:
+    """Returnerer (dato, {valuta: kurs}) fra ECB's daglige XML."""
+    try:
+        root = etree.fromstring(xml_bytes, etree.XMLParser(resolve_entities=False, no_network=True))
+    except etree.XMLSyntaxError as exc:
+        raise FeedError(f"Ugyldig ECB-XML: {exc}") from exc
+    date, rates = None, {}
+    for el in root.iter():
+        if _localname(el.tag) != "Cube":
+            continue
+        if el.get("time"):
+            date = el.get("time")
+        if el.get("currency") and el.get("rate"):
+            rates[el.get("currency")] = el.get("rate")
+    if not date or not rates:
+        raise FeedError("ECB-XML indeholdt ingen kurser")
+    return date, rates
+
+
+def fetch_ecb_rates() -> tuple[str, dict[str, str]]:
+    req = urllib.request.Request(ECB_DAILY_URL, headers={"User-Agent": "EuroshopFeedBot/0.1"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return parse_ecb_rates(resp.read(1024 * 1024))
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise FeedError(f"Kunne ikke hente ECB-kurser: {exc}") from exc

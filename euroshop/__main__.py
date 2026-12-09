@@ -4,7 +4,8 @@
     python -m euroshop add-shop "Navn" --country DK --delivery "DK,SE,DE" [--no-oss] [--b2b]
     python -m euroshop add-feed SHOP_ID --country DK [--url https://...]
     python -m euroshop import-feed FEED_ID (--file STI | --fetch)
-    python -m euroshop fetch-all                 # alle aktive feeds med URL (til cronjob)
+    python -m euroshop nightly                   # ECB-kurser + alle feeds (cronjob om natten)
+    python -m euroshop update-fx                 # kun ECB-kurser
     python -m euroshop prices PRODUKT_ID --country IT
     python -m euroshop serve [--host 127.0.0.1] [--port 8000]
 
@@ -12,13 +13,12 @@ Alle kommandoer tager --db STI (ellers EUROSHOP_DB eller ./euroshop.db).
 """
 
 import argparse
-import os
 import sys
 
 from . import db
 from .feed_import import add_feed, create_shop, import_feed
-from .feeds import FeedError, fetch_feed
 from .master_import import import_master_csv
+from .nightly import run_all, run_feed, update_fx_rates
 from .pricing import format_money, offers_for_product
 
 
@@ -31,30 +31,12 @@ def _print_feed_report(r) -> None:
         print(f"  {n:>7}  {reason}")
 
 
-def run_feed(conn, feed_id: int, file: str | None = None) -> int:
-    feed = conn.execute("SELECT * FROM shop_feeds WHERE id=?", (feed_id,)).fetchone()
-    if not feed:
-        print(f"Feed {feed_id} findes ikke")
-        return 2
-    tmp = None
-    try:
-        if file is None:
-            if not feed["url"]:
-                print(f"Feed {feed_id} har ingen URL")
-                return 2
-            tmp = fetch_feed(feed["url"])
-            file = tmp
-        r = import_feed(conn, feed_id, file)
-    except FeedError as exc:
-        conn.execute("INSERT INTO feed_runs (feed_id, status, message, finished_at) "
-                     "VALUES (?, 'failed', ?, datetime('now'))", (feed_id, f"Hentning fejlede: {exc}"))
-        print(f"[FAILED] feed {feed_id}: {exc}")
-        return 1
-    finally:
-        if tmp and os.path.exists(tmp):
-            os.remove(tmp)
-    _print_feed_report(r)
-    return 0 if r.status == "ok" else 1
+def _print_outcome(o) -> int:
+    if o.report is not None:
+        _print_feed_report(o.report)
+    else:
+        print(f"[{o.status.upper()}] feed {o.feed_id}: {o.message}")
+    return 0 if o.status in ("ok", "unchanged") else 1
 
 
 def main(argv=None) -> int:
@@ -85,7 +67,9 @@ def main(argv=None) -> int:
     g.add_argument("--file")
     g.add_argument("--fetch", action="store_true")
 
-    sub.add_parser("fetch-all", help="Hent og importér alle aktive feeds med URL")
+    sub.add_parser("nightly", help="Natkørsel: ECB-kurser + alle feeds")
+    sub.add_parser("fetch-all", help="Hent og importér alle aktive feeds (uden ECB)")
+    sub.add_parser("update-fx", help="Hent dagens ECB-valutakurser")
 
     s = sub.add_parser("prices", help="Vis priser for et produkt i et land")
     s.add_argument("product_id", type=int)
@@ -128,17 +112,19 @@ def main(argv=None) -> int:
         return 0
 
     if a.cmd == "import-feed":
-        return run_feed(conn, a.feed_id, None if a.fetch else a.file)
+        return _print_outcome(run_feed(conn, a.feed_id, None if a.fetch else a.file))
 
-    if a.cmd == "fetch-all":
-        ids = [r[0] for r in conn.execute(
-            """SELECT f.id FROM shop_feeds f JOIN shops s ON s.id=f.shop_id
-               WHERE f.active=1 AND s.active=1 AND f.url IS NOT NULL ORDER BY f.id""")]
-        worst = 0
-        for fid in ids:
-            print(f"--- feed {fid}")
-            worst = max(worst, run_feed(conn, fid))
-        return worst
+    if a.cmd == "update-fx":
+        print(update_fx_rates(conn))
+        return 0
+
+    if a.cmd in ("nightly", "fetch-all"):
+        if a.cmd == "nightly":
+            print(update_fx_rates(conn))
+        outcomes = run_all(conn)
+        failed = [o for o in outcomes if o.status not in ("ok", "unchanged")]
+        print(f"Færdig: {len(outcomes)} feeds, {len(failed)} med problemer")
+        return 1 if failed else 0
 
     if a.cmd == "prices":
         offers = offers_for_product(conn, a.product_id, a.country.upper())
