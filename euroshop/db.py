@@ -149,6 +149,22 @@ CREATE TABLE IF NOT EXISTS import_runs (
 """
 
 
+# Kolonner tilføjet efter første version. Ældre databaser får dem automatisk ved opstart.
+MIGRATIONS = [
+    ("products", "source_ref", "TEXT"),
+    ("shop_feeds", "etag", "TEXT"),
+    ("shop_feeds", "last_modified", "TEXT"),
+    ("shop_feeds", "last_file_hash", "TEXT"),
+]
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    for table, column, coltype in MIGRATIONS:
+        existing = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+        if column not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {coltype}")
+
+
 def default_db_path() -> str:
     return os.environ.get("EUROSHOP_DB", os.path.join(os.getcwd(), "euroshop.db"))
 
@@ -160,6 +176,7 @@ def connect(path: str | None = None) -> sqlite3.Connection:
     if path != ":memory:":
         conn.execute("PRAGMA journal_mode = WAL")
     conn.executescript(SCHEMA)
+    _migrate(conn)
     from .countries import seed_rates
     seed_rates(conn)
     return conn
