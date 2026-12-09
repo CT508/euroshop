@@ -80,3 +80,21 @@ Databasefilen styres med `EUROSHOP_DB` (standard: `./euroshop.db`).
 
 EAN med præfiks `200` i `sample_data/` er fiktive (GS1-præfiks til internt brug) og må ikke
 bruges i produktion. Producentnumre er kun eksempler og er ikke verificeret mod Epson.
+
+## Drift på server (Hetzner)
+
+1. Log ind på serveren: `ssh root@SERVER-IP`
+2. Lav en læse-nøgle til GitHub og tilføj den under repo → Settings → Deploy keys:
+   ```bash
+   ssh-keygen -t ed25519 -N "" -f ~/.ssh/euroshop_deploy -C euroshop-server && cat ~/.ssh/euroshop_deploy.pub
+   ```
+3. Hent koden og installér:
+   ```bash
+   GIT_SSH_COMMAND="ssh -i ~/.ssh/euroshop_deploy -o StrictHostKeyChecking=accept-new" \
+     git clone git@github.com:CT508/euroshop.git /opt/euroshop && bash /opt/euroshop/deploy/install.sh
+   ```
+   Med eget domæne: `DOMAIN=priser.firma.dk EMAIL=dig@firma.dk bash /opt/euroshop/deploy/install.sh`
+
+Scriptet installerer nginx med HTTPS (Let's Encrypt; uden domæne via `<ip>.sslip.io`), firewall,
+webserveren som systemd-service, natkørsel kl. 02:30 og daglig backup kl. 04:00 (14 dage).
+Opdatering: `bash /opt/euroshop/deploy/update.sh`
