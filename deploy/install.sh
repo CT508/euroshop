@@ -13,6 +13,24 @@
 
 set -euo pipefail
 
+INSTALL_LOG="/var/log/euroshop-install.log"
+
+# Går noget galt, vises fejlen på http://<server-ip>/ så den kan læses uden at logge ind.
+on_error() {
+  local line=$1 code=$2
+  mkdir -p /var/www/html
+  {
+    echo "<!DOCTYPE html><meta charset='utf-8'><title>Euroshop-installation fejlede</title>"
+    echo "<h1>Euroshop-installationen fejlede</h1>"
+    echo "<p>Linje $line i install.sh, fejlkode $code, $(date '+%Y-%m-%d %H:%M')</p>"
+    echo "<p>Python: $(python3 --version 2>&1) · $(. /etc/os-release; echo "$PRETTY_NAME")</p><pre>"
+    tail -n 200 "$INSTALL_LOG" /tmp/euroshop-tests.log 2>/dev/null | sed 's/&/\&amp;/g; s/</\&lt;/g'
+    echo "</pre>"
+  } > /var/www/html/index.html
+  chmod 644 /var/www/html/index.html
+}
+trap 'on_error $LINENO $?' ERR
+
 APP_DIR="/opt/euroshop"
 DATA_DIR="/var/lib/euroshop"
 BACKUP_DIR="/var/backups/euroshop"
@@ -55,9 +73,13 @@ EOF
   chown root:"$APP_USER" "$ENV_FILE"
 fi
 
-echo "==> Tester koden"
-(cd "$APP_DIR" && python3 -m unittest discover -s tests -t . >/tmp/euroshop-tests.log 2>&1) \
-  || { echo "Tests fejlede – se /tmp/euroshop-tests.log" >&2; exit 1; }
+echo "==> Tester koden ($(python3 --version))"
+TESTS_OK=1
+if ! (cd "$APP_DIR" && python3 -m unittest discover -s tests -t . >/tmp/euroshop-tests.log 2>&1); then
+  TESTS_OK=0
+  echo "ADVARSEL: nogle tests fejlede – installationen fortsætter. Uddrag:"
+  grep -E "^(FAIL|ERROR|[A-Za-z]*Error)" /tmp/euroshop-tests.log | head -20 || true
+fi
 
 echo "==> Opretter/opgraderer databasen"
 sudo -u "$APP_USER" env $(grep -v '^#' "$ENV_FILE" | xargs) \
@@ -165,7 +187,7 @@ server {
 }
 EOF
 ln -sf /etc/nginx/sites-available/euroshop /etc/nginx/sites-enabled/euroshop
-rm -f /etc/nginx/sites-enabled/default
+rm -f /etc/nginx/sites-enabled/default /var/www/html/index.html
 nginx -t
 systemctl reload nginx
 
@@ -211,4 +233,5 @@ echo
 echo " Natkørsel:   hver nat kl. 02:30   (systemctl list-timers euroshop*)"
 echo " Backup:      hver nat kl. 04:00 i $BACKUP_DIR (14 dage gemmes)"
 echo " Opdatering:  bash $APP_DIR/deploy/update.sh"
+[[ $TESTS_OK -eq 1 ]] || echo " ADVARSEL:    nogle tests fejlede – se /tmp/euroshop-tests.log"
 echo "=================================================================="

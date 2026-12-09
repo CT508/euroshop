@@ -1,5 +1,6 @@
 #cloud-config
 # Indsæt i Hetzner -> Create server -> "Cloud config". Serveren installerer sig selv (ca. 5 min).
+# Vælg Ubuntu 24.04. Fejler installationen, vises fejlen på http://<server-ip>/
 # Skift VÆLG-ET-KODEORD til dit eget admin-kodeord (kun bogstaver og tal).
 # Kræver at GitHub-repoet er offentligt under installationen.
 runcmd:
