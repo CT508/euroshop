@@ -53,9 +53,9 @@ Databasefilen styres med `EUROSHOP_DB` (standard: `./euroshop.db`).
 
 | Kolonne | Påkrævet | Eksempel | Note |
 |---|---|---|---|
-| `brand` | ja | `Epson` | |
-| `mpns` | ja | `C13T44J340\|C13T44J34N` | fulde producentnumre, maks 5 |
-| `eans` | nej | `8715946727745` | maks 3, kontrolciffer tjekkes |
+| `brand` | nej | `Epson` | kun visning/SEO; mangler det, tages det fra titlens første ord (kendte brands) |
+| `mpns` | * | `C13T44J340\|C13T44J34N` | fulde producentnumre, maks 5 |
+| `eans` | * | `8715946727745` | maks 3, kontrolciffer tjekkes |
 | `title` | ja | `Epson T44J3 Vivid Magenta 700 ml` | |
 | `category` | nej | `Blæk` | |
 | `unit_type` | nej | `ml` / `sheets` / `m2` / `none` | bruges til enhedspris |
@@ -63,6 +63,9 @@ Databasefilen styres med `EUROSHOP_DB` (standard: `./euroshop.db`).
 | `description` | nej | SEO-tekst | |
 | `image_urls` | nej | `https://…jpg\|https://…jpg` | |
 
+- \* Mindst én EAN eller ét producentnummer pr. række.
+- ERP-eksporter (`PRODUCTS` + `PROD_NUM;LANGUAGE_ID;PROD_NAME;VENDOR_NUM;PROD_BARCODE_NUMBER`) læses direkte.
+- Står samme EAN eller producentnummer på flere rækker, afvises alle de rækker (tvetydigt).
 - Separator `;`, `,` eller tabulator findes automatisk. UTF-8 og Windows-1252 (Excel) understøttes.
 - Danske kolonnenavne virker også (`mærke`, `varenummer`, `titel`, `enhed`, `mængde` …).
 - **Opdatering:** Findes et af rækkens producentnumre eller EAN allerede, opdateres det

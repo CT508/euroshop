@@ -31,16 +31,17 @@ class MasterImportTests(unittest.TestCase):
     def test_error_file_reports_each_problem(self):
         with open(os.path.join(SAMPLE, "master_catalog_with_errors.csv"), "rb") as f:
             r = import_master_csv(self.conn, f.read())
-        self.assertEqual(r.created, 1)
+        self.assertEqual(r.created, 1)                 # kun linje 4 (brand tages fra titlen)
         self.assertEqual(r.failed, 5)
         bad_lines = sorted({e.row for e in r.errors})
-        self.assertEqual(bad_lines, [3, 4, 5, 6, 7])
+        self.assertEqual(bad_lines, [2, 3, 5, 6, 7])   # 2 og 7 deler producentnummer -> begge afvist
         joined = " ".join(e.message for e in r.errors)
         self.assertIn("kontrolciffer", joined)
-        self.assertIn("brand mangler", joined)
         self.assertIn("maks 3", joined)
         self.assertIn("unit_type", joined)
-        self.assertIn("linje 2", joined)
+        self.assertIn("også på linje 2", joined)
+        brand = self.conn.execute("SELECT brand FROM products").fetchone()[0]
+        self.assertEqual(brand, "Epson")
 
     def test_dry_run_saves_nothing(self):
         r = import_master_csv(self.conn, csv_bytes(
@@ -73,8 +74,12 @@ class MasterImportTests(unittest.TestCase):
         r = import_master_csv(self.conn, csv_bytes(
             "Epson;A1234;;Epson-vare;Blæk;none;;;",
             "Canon;A-1234;;Canon-vare;Blæk;none;;;"))
-        self.assertEqual(r.created, 1)
-        self.assertIn("står også på linje 2", r.errors[0].message)
+        self.assertEqual(r.created, 0)                 # tvetydigt nummer -> begge rækker afvist
+        self.assertEqual(r.failed, 2)
+
+    def test_mpn_only_and_ean_only_rows(self):
+        r = import_master_csv(self.conn, b"title;mpns;eans\nKun nummer;C13T44J340;\nKun EAN;;8715946727745\n")
+        self.assertEqual((r.created, r.errors), (2, []))
 
     def test_comma_separator_danish_headers_and_cp1252(self):
         data = ("Mærke,Varenummer,EAN,Titel,Enhed,Mængde\n"
@@ -86,8 +91,25 @@ class MasterImportTests(unittest.TestCase):
 
     def test_missing_columns_is_fatal(self):
         r = import_master_csv(self.conn, b"brand;title\nEpson;X\n")
-        self.assertIn("mpns", r.fatal)
+        self.assertIn("mpns eller eans", r.fatal)
         self.assertEqual(self.count("products"), 0)
+
+    def test_erp_export_format(self):
+        data = ('\ufeffPRODUCTS\r\nPROD_NUM;LANGUAGE_ID;PROD_NAME;VENDOR_NUM;PROD_BARCODE_NUMBER\r\n'
+                '"92417";"26";"Epson Vivid Magenta T44J3 - 700 ml blækpatron";"C13T44J34N";"8715946727745"\r\n'
+                '"101742";"26";"Epson Photo Black T6031";"C13T603100";"010343864443"\r\n'
+                '"11642";"26";"Canon PFI-107MBK - Ugået";"";"4960999910932"\r\n'
+                '"101206";"26";"Fuldt sæt uden numre";"";""\r\n'
+                '"8841";"26";"Fuldt sæt A";"";"6953400312027"\r\n'
+                '"8842";"26";"Fuldt sæt B";"";"6953400312027"\r\n').encode("utf-8")
+        r = import_master_csv(self.conn, data)
+        self.assertIsNone(r.fatal)
+        self.assertEqual(r.created, 3)                 # to med begge numre + én kun med EAN
+        self.assertEqual(sorted({e.row for e in r.errors}), [6, 7, 8])   # linjenumre i filen
+        self.assertIn("hverken EAN eller producentnummer", r.errors[0].message)
+        self.assertIn("står på 2 rækker", r.errors[1].message)
+        row = self.conn.execute("SELECT brand, source_ref FROM products WHERE title LIKE 'Canon%'").fetchone()
+        self.assertEqual(tuple(row), ("Canon", "11642"))
 
     def test_unit_quantity_required_for_unit(self):
         r = import_master_csv(self.conn, csv_bytes("Epson;X1;;Papir;Papir;m2;;;"))

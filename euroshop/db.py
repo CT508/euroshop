@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS products (
                   CHECK (unit_type IN ('ml','sheets','m2','none')),
     unit_quantity REAL,
     description   TEXT,
+    source_ref    TEXT,                  -- jeres eget varenummer (fra ERP)
     created_at    TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
