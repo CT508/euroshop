@@ -31,14 +31,13 @@ CREATE TABLE IF NOT EXISTS product_gtins (
 );
 CREATE INDEX IF NOT EXISTS idx_gtins_product ON product_gtins(product_id);
 
--- Fulde producentnumre, f.eks. C13T44J340 og C13T44J34N
+-- Fulde producentnumre, f.eks. C13T44J340 og C13T44J34N.
+-- Et producentnummer kan kun høre til ét masterprodukt (brand indgår ikke i match).
 CREATE TABLE IF NOT EXISTS product_mpns (
     id         INTEGER PRIMARY KEY,
     product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
-    brand_norm TEXT NOT NULL,
-    mpn_norm   TEXT NOT NULL,
-    mpn_raw    TEXT NOT NULL,
-    UNIQUE (brand_norm, mpn_norm)
+    mpn_norm   TEXT NOT NULL UNIQUE,
+    mpn_raw    TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_mpns_product ON product_mpns(product_id);
 
@@ -86,11 +85,6 @@ CREATE TABLE IF NOT EXISTS shop_feeds (
     last_success_at TEXT
 );
 
--- Faste aliaser som admin styrer: 'EpsonPrinter' -> 'epson'. Aldrig gætteri.
-CREATE TABLE IF NOT EXISTS brand_aliases (
-    alias_norm TEXT PRIMARY KEY,
-    brand_norm TEXT NOT NULL
-);
 
 CREATE TABLE IF NOT EXISTS offers (
     id            INTEGER PRIMARY KEY,

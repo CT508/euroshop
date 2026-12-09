@@ -2,7 +2,7 @@
 
 Regler:
   1. EAN (gyldigt kontrolciffer) findes i masteren  -> match
-  2. ellers: brand (evt. via fast alias) + fuldt producentnummer findes i masteren -> match
+  2. ellers: fuldt producentnummer findes i masteren -> match (brand bruges ALDRIG til match)
   3. peger EAN og producentnummer på to forskellige masterprodukter -> afvises (konflikt)
   Alt andet ignoreres og tælles kun i rapporten.
 
@@ -20,7 +20,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from .countries import currency_for, normalize_country, parse_country_list
 from .feeds import FeedError, iter_feed_items, normalize_availability, parse_price, sale_is_active
-from .normalize import InvalidGTIN, normalize_brand, normalize_gtin, normalize_mpn
+from .normalize import InvalidGTIN, normalize_gtin, normalize_mpn
 
 DROP_THRESHOLD = Decimal("0.70")    # mindst 70 % af sidste kørsels match
 MIN_BASELINE = 20                  # sikringen gælder først, når et feed har haft 20+ match
@@ -61,29 +61,6 @@ def add_feed(conn, shop_id: int, country: str, url: str | None = None) -> int:
                         (shop_id, url, c)).lastrowid
 
 
-def set_brand_aliases(conn, text: str) -> list[str]:
-    """Linjer på formen 'EpsonPrinter = Epson'. Returnerer fejlbeskeder."""
-    errors, pairs = [], []
-    for i, line in enumerate(text.splitlines(), 1):
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        if "=" not in line:
-            errors.append(f"Linje {i}: mangler '='")
-            continue
-        alias, _, brand = line.partition("=")
-        a, b = normalize_brand(alias), normalize_brand(brand)
-        if not a or not b:
-            errors.append(f"Linje {i}: tomt alias eller brand")
-            continue
-        pairs.append((a, b))
-    if not errors:
-        conn.execute("DELETE FROM brand_aliases")
-        conn.executemany("INSERT OR REPLACE INTO brand_aliases (alias_norm, brand_norm) VALUES (?,?)",
-                         pairs)
-    return errors
-
-
 # --------------------------------------------------------------------------- import
 
 @dataclass
@@ -101,13 +78,11 @@ class FeedReport:
 
 def _load_lookup(conn):
     gtins = dict(conn.execute("SELECT gtin, product_id FROM product_gtins").fetchall())
-    mpns = {(b, m): pid for b, m, pid in
-            conn.execute("SELECT brand_norm, mpn_norm, product_id FROM product_mpns")}
-    aliases = dict(conn.execute("SELECT alias_norm, brand_norm FROM brand_aliases").fetchall())
-    return gtins, mpns, aliases
+    mpns = dict(conn.execute("SELECT mpn_norm, product_id FROM product_mpns").fetchall())
+    return gtins, mpns
 
 
-def _match(item, gtins, mpns, aliases, report):
+def _match(item, gtins, mpns, report):
     """Returnerer (product_id, matched_by) eller (None, årsag)."""
     pid_ean = None
     raw_gtin = item.get("gtin") or item.get("ean")
@@ -123,9 +98,7 @@ def _match(item, gtins, mpns, aliases, report):
     pid_mpn = None
     mpn = normalize_mpn(item.get("mpn"))
     if mpn:
-        b = normalize_brand(item.get("brand"))
-        b = aliases.get(b, b)
-        pid_mpn = mpns.get((b, mpn))
+        pid_mpn = mpns.get(mpn)
 
     if pid_ean and pid_mpn and pid_ean != pid_mpn:
         return None, "konflikt: EAN og producentnummer peger på forskellige produkter"
@@ -152,7 +125,7 @@ def import_feed(conn: sqlite3.Connection, feed_id: int, path: str) -> FeedReport
     vat_pct = Decimal(conn.execute("SELECT standard_rate FROM vat_rates WHERE country=?",
                                    (country,)).fetchone()[0])
     vat_factor = 1 + vat_pct / 100
-    gtins, mpns, aliases = _load_lookup(conn)
+    gtins, mpns = _load_lookup(conn)
 
     offers: dict[int, dict] = {}
     try:
@@ -163,7 +136,7 @@ def import_feed(conn: sqlite3.Connection, feed_id: int, path: str) -> FeedReport
                 report.reasons["ikke ny vare (condition)"] += 1
                 continue
 
-            pid, how = _match(item, gtins, mpns, aliases, report)
+            pid, how = _match(item, gtins, mpns, report)
             if pid is None:
                 report.reasons[how] += 1
                 if len(report.unmatched) < MAX_UNMATCHED_SAMPLES and how.startswith("ingen match"):

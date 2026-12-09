@@ -1,8 +1,8 @@
 # Euroshop – prototype
 
 Prissammenligning af originale printere, blækpatroner og papir på tværs af EU.
-Leverandørtilbud matches **kun** ved 100 % match på EAN eller brand + fuldt producentnummer
-mod et manuelt vedligeholdt masterkatalog.
+Leverandørtilbud matches **kun** ved 100 % match på EAN eller fuldt producentnummer mod et manuelt
+vedligeholdt masterkatalog. Brand bruges aldrig til match.
 
 Prototypen kræver kun Python 3.11+ (ingen eksterne pakker). Data ligger i SQLite. Skemaet og
 modulerne flyttes senere til Django + PostgreSQL.
@@ -12,11 +12,11 @@ modulerne flyttes senere til Django + PostgreSQL.
 - [x] Masterkatalog: database, ensretning af EAN/producentnumre, CSV-import med prøvekørsel og fejlrapport
 - [x] Admin-upload (login), CSV-skabelon, produktliste og produktside
 - [x] Feed-import: Google Merchant RSS/Atom/CSV/TSV, læses løbende (503 MB feed: 4 sek., 28 MB RAM)
-- [x] 100 % match på EAN eller brand + fuldt producentnummer, faste brand-aliaser, kun nye varer
+- [x] 100 % match på EAN eller fuldt producentnummer (aldrig brand), kun nye varer
 - [x] Sikring: >30 % fald i match eller ødelagt feed → intet ændres, gamle priser bevares
 - [x] Prismotor: pris ekskl. moms → moms og valuta for kundens land; OSS / ikke-OSS; landespecifikke feeds
 - [x] Produktside med landevalg, leverandører sorteret efter pris, lagerstatus, enhedspris
-- [x] Admin: leverandører, leveringslande, feeds (upload eller URL), kørselsrapporter, brand-aliaser
+- [x] Admin: leverandører, leveringslande, feeds (upload eller URL), kørselsrapporter
 - [ ] Daglig hentning af ECB-valutakurser
 - [ ] Stripe-abonnement og leverandørportal
 - [ ] Flytning til Django + PostgreSQL på server
@@ -35,7 +35,6 @@ python3 -m unittest discover -s tests -t .                                   # t
 ```bash
 python3 -m euroshop add-shop "Grafisk Handel" --country DK --delivery "DK,SE,DE"   # --no-oss hvis egen moms
 python3 -m euroshop add-feed 1 --country DK --url "https://…/feed.xml"
-python3 -m euroshop brand-alias "EpsonPrinter=Epson" "EpsonSurelabPapir=Epson"
 python3 -m euroshop import-feed 1 --fetch            # eller --file feed.xml
 python3 -m euroshop fetch-all                        # alle feeds – køres af cronjob
 python3 -m euroshop prices 3 --country IT
@@ -70,6 +69,7 @@ Databasefilen styres med `EUROSHOP_DB` (standard: `./euroshop.db`).
   masterprodukt, og CSV-rækken er facit (EAN, numre og billeder erstattes).
 - **Afvisning:** ugyldig EAN, manglende felter, mere end 3 EAN, dubletter i filen, eller
   identifikatorer der peger på to forskellige masterprodukter. Øvrige rækker importeres.
+- Et producentnummer og en EAN kan kun høre til ét masterprodukt – på tværs af alle brands.
 - Kun format ensrettes (store/små bogstaver, mellemrum, bindestreger, foranstillede nuller).
   `C13T44J340` og `C13T44J34N` er forskellige numre, så begge skal stå i masteren.
 

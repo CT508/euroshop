@@ -172,10 +172,7 @@ def _find_existing(conn: sqlite3.Connection, item: dict) -> set[int]:
         if r:
             ids.add(r[0])
     for m in item["mpns"]:
-        r = conn.execute(
-            "SELECT product_id FROM product_mpns WHERE brand_norm = ? AND mpn_norm = ?",
-            (item["brand_norm"], m),
-        ).fetchone()
+        r = conn.execute("SELECT product_id FROM product_mpns WHERE mpn_norm = ?", (m,)).fetchone()
         if r:
             ids.add(r[0])
     return ids
@@ -201,8 +198,8 @@ def _write_product(conn: sqlite3.Connection, item: dict, product_id: int | None)
     conn.executemany("INSERT INTO product_gtins (gtin, product_id) VALUES (?, ?)",
                      [(g, product_id) for g in item["gtins"]])
     conn.executemany(
-        "INSERT INTO product_mpns (product_id, brand_norm, mpn_norm, mpn_raw) VALUES (?,?,?,?)",
-        [(product_id, item["brand_norm"], n, r) for n, r in item["mpns"].items()])
+        "INSERT INTO product_mpns (product_id, mpn_norm, mpn_raw) VALUES (?,?,?)",
+        [(product_id, n, r) for n, r in item["mpns"].items()])
     conn.executemany(
         "INSERT INTO product_images (product_id, url, position) VALUES (?,?,?)",
         [(product_id, u, i) for i, u in enumerate(item["images"])])
@@ -236,7 +233,7 @@ def import_master_csv(conn: sqlite3.Connection, data: bytes, filename: str = "",
 
     # Hvilken række i filen har allerede brugt en given identifikator?
     seen_gtin: dict[str, int] = {}
-    seen_mpn: dict[tuple, int] = {}
+    seen_mpn: dict[str, int] = {}
     touched_products: dict[int, int] = {}
 
     conn.execute("BEGIN")
@@ -255,9 +252,8 @@ def import_master_csv(conn: sqlite3.Connection, data: bytes, filename: str = "",
                     if g in seen_gtin:
                         dup.append(f"EAN {display_gtin(g)} står også på linje {seen_gtin[g]}")
                 for m in item["mpns"]:
-                    k = (item["brand_norm"], m)
-                    if k in seen_mpn:
-                        dup.append(f"producentnummer {item['mpns'][m]} står også på linje {seen_mpn[k]}")
+                    if m in seen_mpn:
+                        dup.append(f"producentnummer {item['mpns'][m]} står også på linje {seen_mpn[m]}")
                 if dup:
                     raise RowInvalid("; ".join(dup))
 
@@ -285,7 +281,7 @@ def import_master_csv(conn: sqlite3.Connection, data: bytes, filename: str = "",
                 for g in item["gtins"]:
                     seen_gtin[g] = line
                 for m in item["mpns"]:
-                    seen_mpn[(item["brand_norm"], m)] = line
+                    seen_mpn[m] = line
                 if product_id is None:
                     report.created += 1
                 else:

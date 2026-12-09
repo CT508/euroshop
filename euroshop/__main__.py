@@ -5,7 +5,6 @@
     python -m euroshop add-feed SHOP_ID --country DK [--url https://...]
     python -m euroshop import-feed FEED_ID (--file STI | --fetch)
     python -m euroshop fetch-all                 # alle aktive feeds med URL (til cronjob)
-    python -m euroshop brand-alias "EpsonPrinter=Epson" ...
     python -m euroshop prices PRODUKT_ID --country IT
     python -m euroshop serve [--host 127.0.0.1] [--port 8000]
 
@@ -17,7 +16,7 @@ import os
 import sys
 
 from . import db
-from .feed_import import add_feed, create_shop, import_feed, set_brand_aliases
+from .feed_import import add_feed, create_shop, import_feed
 from .feeds import FeedError, fetch_feed
 from .master_import import import_master_csv
 from .pricing import format_money, offers_for_product
@@ -88,9 +87,6 @@ def main(argv=None) -> int:
 
     sub.add_parser("fetch-all", help="Hent og importér alle aktive feeds med URL")
 
-    s = sub.add_parser("brand-alias", help="Erstat brand-aliaser, f.eks. 'EpsonPrinter=Epson'")
-    s.add_argument("pairs", nargs="+")
-
     s = sub.add_parser("prices", help="Vis priser for et produkt i et land")
     s.add_argument("product_id", type=int)
     s.add_argument("--country", default="DK")
@@ -143,12 +139,6 @@ def main(argv=None) -> int:
             print(f"--- feed {fid}")
             worst = max(worst, run_feed(conn, fid))
         return worst
-
-    if a.cmd == "brand-alias":
-        errors = set_brand_aliases(conn, "\n".join(a.pairs))
-        for e in errors:
-            print(e)
-        return 1 if errors else 0
 
     if a.cmd == "prices":
         offers = offers_for_product(conn, a.product_id, a.country.upper())

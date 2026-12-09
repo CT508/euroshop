@@ -11,7 +11,6 @@ Admin (login):
     /admin/template.csv       CSV-skabelon
     /admin/shops              leverandører, feeds, upload/hentning af feed
     /admin/run/<id>           rapport for én feed-kørsel (inkl. umatchede varer)
-    /admin/brands             brand-aliaser
 """
 
 import base64
@@ -29,8 +28,7 @@ from urllib.parse import parse_qs, quote, urlparse
 
 from . import db
 from .countries import EU_COUNTRIES, country_name, normalize_country, parse_country_list
-from .feed_import import (FeedReport, add_feed, create_shop, import_feed, set_brand_aliases,
-                          set_delivery_countries)
+from .feed_import import FeedReport, add_feed, create_shop, import_feed, set_delivery_countries
 from .feeds import FeedError, fetch_feed
 from .master_import import MAX_UPLOAD_BYTES, ImportReport, import_master_csv, template_csv
 from .normalize import display_gtin
@@ -220,8 +218,6 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/admin/run/(\d+)", path)
         if m:
             return self.run_page(int(m.group(1)))
-        if path == "/admin/brands":
-            return self.send(200, self.page("Brand-aliaser", self.brands_page()))
         self.send(404, self.page("Ikke fundet", "<p>Siden findes ikke.</p>"))
 
     def do_POST(self):
@@ -242,8 +238,6 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/admin/shops/(\d+)/delivery", path)
         if m:
             return self.post_delivery(int(m.group(1)))
-        if path == "/admin/brands":
-            return self.post_brands()
         self.send(404, self.page("Ikke fundet", "<p>Siden findes ikke.</p>"))
 
     # ------------------------------------------------------------------ offentlige sider
@@ -488,36 +482,15 @@ class Handler(BaseHTTPRequestHandler):
         <h2>Rækker der ikke blev brugt</h2>
         <table><tr><th>Årsag</th><th class=num>Antal</th></tr>{reason_rows or '<tr><td colspan=2>Ingen</td></tr>'}</table>
         <h2>Eksempler på varer uden match ({len(unmatched)})</h2>
-        <p class="muted">Kandidater til nye masterprodukter. Matcher en vare kun via producentnummer, men brandet
-        hedder noget andet i feedet, så tilføj et <a href="/admin/brands">brand-alias</a>.</p>
+        <p class="muted">Kandidater til nye masterprodukter: tilføj EAN eller producentnummer i masterkataloget,
+        så matcher de ved næste kørsel.</p>
         <table><tr><th>Feed-id</th><th>Titel</th><th>Brand</th><th>EAN</th><th>Producentnr.</th></tr>{um_rows}</table>"""
         self.send(200, self.page(f"Kørsel {run_id}", body))
 
-    # ------------------------------------------------------------------ admin: brands
-    def brands_page(self, notice: str = "", text: str | None = None) -> str:
-        if text is None:
-            rows = self.conn().execute("SELECT alias_norm, brand_norm FROM brand_aliases ORDER BY brand_norm, alias_norm")
-            text = "\n".join(f"{a} = {b}" for a, b in rows)
-        return f"""<h1>Brand-aliaser</h1>{admin_nav()}{notice}
-        <p>Feeds skriver ofte brandet anderledes end masterkataloget, f.eks. <code>EpsonPrinter</code> i stedet for
-        <code>Epson</code>. Det har kun betydning for match på producentnummer, ikke for match på EAN.
-        Én linje pr. alias: <code>alias = brand</code>. Store og små bogstaver er ligegyldige.</p>
-        <form class="box" method="post" action="/admin/brands">
-          <textarea name="aliases" rows="12" style="width:100%;font-family:monospace">{esc(text)}</textarea>
-          <p><button>Gem</button></p></form>"""
-
-    def post_brands(self):
-        form = self.read_form(256 * 1024)
-        text = form[0].get("aliases", "") if form else ""
-        errors = set_brand_aliases(self.conn(), text)
-        notice = ('<div class="err">' + "<br>".join(esc(e) for e in errors) + "</div>") if errors \
-            else '<div class="ok">Gemt. Aliaserne bruges ved næste feed-import.</div>'
-        self.send(200, self.page("Brand-aliaser", self.brands_page(notice, text if errors else None)))
 
 
 def admin_nav() -> str:
-    return ('<p><a href="/admin/shops">Leverandører</a> · <a href="/admin/import">Masterkatalog</a> · '
-            '<a href="/admin/brands">Brand-aliaser</a></p>')
+    return ('<p><a href="/admin/shops">Leverandører</a> · <a href="/admin/import">Masterkatalog</a></p>')
 
 
 def serve(host: str = "127.0.0.1", port: int = 8000, db_path: str | None = None):

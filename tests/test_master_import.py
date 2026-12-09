@@ -68,11 +68,13 @@ class MasterImportTests(unittest.TestCase):
         self.assertEqual(r.failed, 1)
         self.assertIn("flere forskellige masterprodukter", r.errors[0].message)
 
-    def test_same_mpn_different_brand_is_allowed(self):
+    def test_mpn_is_unique_across_brands(self):
+        # Brand indgår ikke i match, så et producentnummer må kun findes på ét produkt
         r = import_master_csv(self.conn, csv_bytes(
             "Epson;A1234;;Epson-vare;Blæk;none;;;",
-            "Canon;A1234;;Canon-vare;Blæk;none;;;"))
-        self.assertEqual(r.created, 2)
+            "Canon;A-1234;;Canon-vare;Blæk;none;;;"))
+        self.assertEqual(r.created, 1)
+        self.assertIn("står også på linje 2", r.errors[0].message)
 
     def test_comma_separator_danish_headers_and_cp1252(self):
         data = ("Mærke,Varenummer,EAN,Titel,Enhed,Mængde\n"

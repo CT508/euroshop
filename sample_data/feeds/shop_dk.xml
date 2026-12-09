@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Fiktivt testfeed i samme struktur som et rigtigt Google Merchant-feed fra en dansk forhandler.
-     Brand er bevidst skrevet som 'EpsonPrinter' / 'EpsonSurelabPapir' ligesom i virkelige feeds. -->
+     Brand er skrevet som 'EpsonPrinter' ligesom i virkelige feeds – brand bruges aldrig til match. -->
 <rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
   <channel>
     <title>Testshop Nord (fiktiv)</title>
@@ -31,7 +31,7 @@
     </item>
     <item>
       <g:id>100703</g:id>
-      <g:title>Epson T44J2 Cyan 700 ml (match kun via producentnummer + brand-alias)</g:title>
+      <g:title>Epson T44J2 Cyan 700 ml (match kun via producentnummer)</g:title>
       <g:link>https://testshop-nord.example/p/100703</g:link>
       <g:availability>in_stock</g:availability>
       <g:price>2039.68 DKK</g:price>

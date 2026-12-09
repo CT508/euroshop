@@ -4,7 +4,7 @@ import unittest
 from decimal import Decimal
 
 from euroshop import db
-from euroshop.feed_import import add_feed, create_shop, import_feed, set_brand_aliases
+from euroshop.feed_import import add_feed, create_shop, import_feed
 from euroshop.master_import import import_master_csv
 from euroshop.pricing import convert, offers_for_product
 
@@ -38,21 +38,25 @@ class Base(unittest.TestCase):
 
 
 class MatchingTests(Base):
-    def test_dk_feed_without_alias(self):
+    def test_dk_feed(self):
         r = import_feed(self.conn, self.dk_feed, os.path.join(FEEDS, "shop_dk.xml"))
         self.assertEqual(r.status, "ok")
         self.assertEqual(r.rows_total, 7)
-        self.assertEqual(r.matched, 3)                       # kun EAN-match; cyan mangler alias
+        self.assertEqual(r.matched, 4)
         self.assertEqual(r.reasons["ikke ny vare (condition)"], 1)
         self.assertEqual(r.reasons["ugyldig eller manglende pris"], 1)
-        self.assertEqual(r.reasons["ingen match i masterkataloget"], 2)
+        self.assertEqual(r.reasons["ingen match i masterkataloget"], 1)
 
-    def test_brand_alias_enables_mpn_match(self):
-        set_brand_aliases(self.conn, "EpsonPrinter = Epson\nEpsonPapir = Epson")
-        r = import_feed(self.conn, self.dk_feed, os.path.join(FEEDS, "shop_dk.xml"))
-        self.assertEqual(r.matched, 4)
+    def test_mpn_match_ignores_brand(self):
+        # Feedet skriver 'EpsonPrinter' – brand bruges aldrig, kun producentnummeret
+        import_feed(self.conn, self.dk_feed, os.path.join(FEEDS, "shop_dk.xml"))
         row = self.conn.execute("SELECT matched_by FROM offers WHERE product_id=?", (CYAN,)).fetchone()
         self.assertEqual(row[0], "mpn")
+        p = rss("<g:id>1</g:id><g:brand>Helt andet brand</g:brand><g:mpn>C13T44Q340</g:mpn><g:price>100 SEK</g:price>",
+                "<g:id>2</g:id><g:mpn>C13T44J140</g:mpn><g:price>100 SEK</g:price>")
+        r = import_feed(self.conn, add_feed(self.conn, self.dk, "SE"), p)
+        self.assertEqual(r.matched, 2)
+        os.remove(p)
 
     def test_sale_price_is_used(self):
         import_feed(self.conn, self.dk_feed, os.path.join(FEEDS, "shop_dk.xml"))
@@ -94,7 +98,7 @@ class MatchingTests(Base):
         import_feed(self.conn, self.dk_feed, os.path.join(FEEDS, "shop_dk.xml"))
         p = rss("<g:id>x</g:id><g:gtin>8715946727745</g:gtin><g:price>100 DKK</g:price>")
         r = import_feed(self.conn, self.dk_feed, p)
-        self.assertEqual(r.offers_removed, 2)
+        self.assertEqual(r.offers_removed, 3)
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM offers").fetchone()[0], 1)
         os.remove(p)
 
@@ -106,7 +110,7 @@ class SafetyTests(Base):
 
     def test_big_drop_is_blocked_and_old_offers_kept(self):
         self.conn.execute("UPDATE shop_feeds SET last_matched=100 WHERE id=?", (self.dk_feed,))
-        import_feed(self.conn, self.dk_feed, os.path.join(FEEDS, "shop_dk.xml"))   # 3 match < 70
+        import_feed(self.conn, self.dk_feed, os.path.join(FEEDS, "shop_dk.xml"))   # 4 match < 70
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM offers").fetchone()[0], 0)
         status = self.conn.execute("SELECT status FROM feed_runs ORDER BY id DESC").fetchone()[0]
         self.assertEqual(status, "blocked")
@@ -118,7 +122,7 @@ class SafetyTests(Base):
             f.write('<rss xmlns:g="http://base.google.com/ns/1.0"><channel><item><g:id>1')
         r = import_feed(self.conn, self.dk_feed, p)
         self.assertEqual(r.status, "failed")
-        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM offers").fetchone()[0], 3)
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM offers").fetchone()[0], 4)
         os.remove(p)
 
 
