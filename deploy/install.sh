@@ -6,6 +6,7 @@
 #
 # Valgfrit:
 #     DOMAIN=priser.ditdomæne.dk EMAIL=dig@firma.dk bash /opt/euroshop/deploy/install.sh
+#     ADMIN_PASSWORD=ditkodeord bash /opt/euroshop/deploy/install.sh   (ellers genereres et)
 # Uden DOMAIN bruges <ip>.sslip.io, så siden får HTTPS uden eget domæne.
 #
 # Scriptet kan køres igen (fx efter opdatering) uden at ødelægge data.
@@ -43,7 +44,7 @@ chmod 750 "$DATA_DIR" "$BACKUP_DIR"
 NEW_PASSWORD=""
 if [[ ! -f "$ENV_FILE" ]]; then
   echo "==> Opretter $ENV_FILE med nyt admin-kodeord"
-  NEW_PASSWORD="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-20)"
+  NEW_PASSWORD="${ADMIN_PASSWORD:-$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-20)}"
   cat > "$ENV_FILE" <<EOF
 EUROSHOP_DB=$DATA_DIR/euroshop.db
 EUROSHOP_ADMIN_PASSWORD=$NEW_PASSWORD

@@ -7,8 +7,11 @@ APP_DIR="/opt/euroshop"
 cd "$APP_DIR"
 
 echo "==> Henter nyeste version"
-GIT_SSH_COMMAND="ssh -i /root/.ssh/euroshop_deploy -o StrictHostKeyChecking=accept-new" \
+if [[ -f /root/.ssh/euroshop_deploy ]]; then
+  GIT_SSH_COMMAND="ssh -i /root/.ssh/euroshop_deploy -o StrictHostKeyChecking=accept-new" git pull --ff-only
+else
   git pull --ff-only
+fi
 
 echo "==> Tester"
 python3 -m unittest discover -s tests -t . >/tmp/euroshop-tests.log 2>&1 \

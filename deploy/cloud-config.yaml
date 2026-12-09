@@ -1,0 +1,7 @@
+#cloud-config
+# Indsæt i Hetzner -> Create server -> "Cloud config". Serveren installerer sig selv (ca. 5 min).
+# Skift VÆLG-ET-KODEORD til dit eget admin-kodeord (kun bogstaver og tal).
+# Kræver at GitHub-repoet er offentligt under installationen.
+runcmd:
+  - git clone https://github.com/CT508/euroshop.git /opt/euroshop
+  - ADMIN_PASSWORD='VÆLG-ET-KODEORD' bash /opt/euroshop/deploy/install.sh > /var/log/euroshop-install.log 2>&1
