@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fiktivt tysk testfeed i EUR (priser inkl. 19 % tysk moms). -->
+<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
+  <channel>
+    <title>Druckerhaus Test (fiktiv)</title>
+    <item>
+      <g:id>DE-1</g:id>
+      <g:title>Epson T44J3 Tinte Vivid Magenta 700ml</g:title>
+      <g:link>https://druckerhaus-test.example/t44j3</g:link>
+      <g:availability>in stock</g:availability>
+      <g:price>259.90 EUR</g:price>
+      <g:brand>Epson</g:brand>
+      <g:gtin>08715946727745</g:gtin>
+      <g:condition>new</g:condition>
+    </item>
+    <item>
+      <g:id>DE-2</g:id>
+      <g:title>Epson T44J1 Photo Black 700ml</g:title>
+      <g:link>https://druckerhaus-test.example/t44j1</g:link>
+      <g:availability>in stock</g:availability>
+      <g:price>264,50 EUR</g:price>
+      <g:brand>Epson</g:brand>
+      <g:mpn>C13T44J14N</g:mpn>
+      <g:condition>new</g:condition>
+    </item>
+  </channel>
+</rss>

@@ -57,6 +57,87 @@ BEGIN
     SELECT RAISE(ABORT, 'max {MAX_GTINS_PER_PRODUCT} EAN pr. produkt');
 END;
 
+-- ---------------------------------------------------------------- leverandører
+CREATE TABLE IF NOT EXISTS shops (
+    id            INTEGER PRIMARY KEY,
+    name          TEXT NOT NULL,
+    website       TEXT,
+    home_country  TEXT NOT NULL,
+    oss           INTEGER NOT NULL DEFAULT 1,   -- opkræver køberlandets moms (OSS)
+    b2b           INTEGER NOT NULL DEFAULT 0,
+    active        INTEGER NOT NULL DEFAULT 1,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS shop_delivery_countries (
+    shop_id  INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+    country  TEXT NOT NULL,
+    PRIMARY KEY (shop_id, country)
+);
+
+-- Et feed gælder for ét land: priserne i feedet er forbrugerpriser inkl. det lands moms
+CREATE TABLE IF NOT EXISTS shop_feeds (
+    id              INTEGER PRIMARY KEY,
+    shop_id         INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+    url             TEXT,
+    country         TEXT NOT NULL,
+    active          INTEGER NOT NULL DEFAULT 1,
+    last_matched    INTEGER,                    -- antal match ved sidste gode kørsel
+    last_success_at TEXT
+);
+
+-- Faste aliaser som admin styrer: 'EpsonPrinter' -> 'epson'. Aldrig gætteri.
+CREATE TABLE IF NOT EXISTS brand_aliases (
+    alias_norm TEXT PRIMARY KEY,
+    brand_norm TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS offers (
+    id            INTEGER PRIMARY KEY,
+    shop_id       INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+    feed_id       INTEGER NOT NULL REFERENCES shop_feeds(id) ON DELETE CASCADE,
+    product_id    INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    country       TEXT NOT NULL,              -- feedets land
+    price_gross   TEXT NOT NULL,              -- som i feedet (inkl. feedlandets moms)
+    currency      TEXT NOT NULL,
+    vat_rate      TEXT NOT NULL,              -- momssats der blev trukket fra
+    price_net     TEXT NOT NULL,              -- ekskl. moms, i feedets valuta
+    availability  TEXT NOT NULL DEFAULT 'unknown',
+    url           TEXT,
+    feed_item_id  TEXT,
+    matched_by    TEXT NOT NULL,              -- 'ean' eller 'mpn'
+    updated_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (shop_id, product_id, country)
+);
+CREATE INDEX IF NOT EXISTS idx_offers_product ON offers(product_id);
+CREATE INDEX IF NOT EXISTS idx_offers_feed ON offers(feed_id);
+
+CREATE TABLE IF NOT EXISTS feed_runs (
+    id            INTEGER PRIMARY KEY,
+    feed_id       INTEGER NOT NULL REFERENCES shop_feeds(id) ON DELETE CASCADE,
+    started_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    finished_at   TEXT,
+    status        TEXT NOT NULL DEFAULT 'running',   -- ok | blocked | failed
+    message       TEXT,
+    rows_total    INTEGER DEFAULT 0,
+    matched       INTEGER DEFAULT 0,
+    offers_saved  INTEGER DEFAULT 0,
+    offers_removed INTEGER DEFAULT 0,
+    reasons_json  TEXT,       -- JSON: årsag -> antal rækker
+    unmatched_json TEXT       -- eksempler på umatchede varer (til nye masterprodukter)
+);
+
+CREATE TABLE IF NOT EXISTS vat_rates (
+    country       TEXT PRIMARY KEY,
+    standard_rate TEXT NOT NULL      -- i procent, f.eks. '25' eller '25.5'
+);
+
+CREATE TABLE IF NOT EXISTS fx_rates (
+    currency  TEXT PRIMARY KEY,
+    per_eur   TEXT NOT NULL,         -- 1 EUR = per_eur enheder
+    rate_date TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS import_runs (
     id          INTEGER PRIMARY KEY,
     filename    TEXT,
@@ -81,4 +162,6 @@ def connect(path: str | None = None) -> sqlite3.Connection:
     if path != ":memory:":
         conn.execute("PRAGMA journal_mode = WAL")
     conn.executescript(SCHEMA)
+    from .countries import seed_rates
+    seed_rates(conn)
     return conn

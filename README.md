@@ -11,9 +11,15 @@ modulerne flyttes senere til Django + PostgreSQL.
 
 - [x] Masterkatalog: database, ensretning af EAN/producentnumre, CSV-import med prøvekørsel og fejlrapport
 - [x] Admin-upload (login), CSV-skabelon, produktliste og produktside
-- [ ] Feed-import (Google Merchant XML/CSV, læst løbende for store feeds)
-- [ ] Prismotor (pris ekskl. moms → moms og valuta for kundens land, leveringslande)
-- [ ] Leverandører, Stripe-abonnement, leverandørportal
+- [x] Feed-import: Google Merchant RSS/Atom/CSV/TSV, læses løbende (503 MB feed: 4 sek., 28 MB RAM)
+- [x] 100 % match på EAN eller brand + fuldt producentnummer, faste brand-aliaser, kun nye varer
+- [x] Sikring: >30 % fald i match eller ødelagt feed → intet ændres, gamle priser bevares
+- [x] Prismotor: pris ekskl. moms → moms og valuta for kundens land; OSS / ikke-OSS; landespecifikke feeds
+- [x] Produktside med landevalg, leverandører sorteret efter pris, lagerstatus, enhedspris
+- [x] Admin: leverandører, leveringslande, feeds (upload eller URL), kørselsrapporter, brand-aliaser
+- [ ] Daglig hentning af ECB-valutakurser
+- [ ] Stripe-abonnement og leverandørportal
+- [ ] Flytning til Django + PostgreSQL på server
 
 ## Kom i gang
 
@@ -23,6 +29,23 @@ python3 -m euroshop import-master sample_data/master_catalog.csv             # g
 EUROSHOP_ADMIN_PASSWORD=vælg-et-kodeord python3 -m euroshop serve            # http://127.0.0.1:8000
 python3 -m unittest discover -s tests -t .                                   # tests
 ```
+
+### Leverandører og feeds
+
+```bash
+python3 -m euroshop add-shop "Grafisk Handel" --country DK --delivery "DK,SE,DE"   # --no-oss hvis egen moms
+python3 -m euroshop add-feed 1 --country DK --url "https://…/feed.xml"
+python3 -m euroshop brand-alias "EpsonPrinter=Epson" "EpsonSurelabPapir=Epson"
+python3 -m euroshop import-feed 1 --fetch            # eller --file feed.xml
+python3 -m euroshop fetch-all                        # alle feeds – køres af cronjob
+python3 -m euroshop prices 3 --country IT
+```
+
+Cronjob på serveren (hver 4. time): `0 */4 * * * cd /srv/euroshop && python3 -m euroshop fetch-all`
+
+Et feed hører til ét land: priserne i feedet er forbrugerpriser inkl. det lands moms og i landets valuta.
+Har en leverandør et feed for kundens land, vises den pris uændret. Ellers beregnes prisen fra
+hjemlandsfeedet: OSS-shops får kundelandets moms, ikke-OSS-shops beholder deres egen.
 
 Admin-login: brugernavn `admin`, kodeord fra `EUROSHOP_ADMIN_PASSWORD`.
 Databasefilen styres med `EUROSHOP_DB` (standard: `./euroshop.db`).

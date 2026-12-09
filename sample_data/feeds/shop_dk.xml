@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fiktivt testfeed i samme struktur som et rigtigt Google Merchant-feed fra en dansk forhandler.
+     Brand er bevidst skrevet som 'EpsonPrinter' / 'EpsonSurelabPapir' ligesom i virkelige feeds. -->
+<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
+  <channel>
+    <title>Testshop Nord (fiktiv)</title>
+    <link>https://testshop-nord.example</link>
+    <item>
+      <g:id>100701</g:id>
+      <g:title>Epson T44J3 Vivid Magenta 700 ml</g:title>
+      <g:link>https://testshop-nord.example/p/100701</g:link>
+      <g:availability>in_stock</g:availability>
+      <g:price>2039.68 DKK</g:price>
+      <g:brand>EpsonPrinter</g:brand>
+      <g:gtin>8715946727745</g:gtin>
+      <g:mpn>C13T44J340</g:mpn>
+      <g:condition>new</g:condition>
+      <g:product_detail><g:section_name>Info</g:section_name><g:attribute_name>Vægt</g:attribute_name><g:attribute_value>0,20 kg</g:attribute_value></g:product_detail>
+    </item>
+    <item>
+      <g:id>100702</g:id>
+      <g:title>Epson T44J1 Photo Black 700ml</g:title>
+      <g:link>https://testshop-nord.example/p/100702</g:link>
+      <g:availability>out_of_stock</g:availability>
+      <g:price>2.099,00 DKK</g:price>
+      <g:sale_price>1999.00 DKK</g:sale_price>
+      <g:brand>EpsonPrinter</g:brand>
+      <g:gtin>2000000000015</g:gtin>
+      <g:mpn>C13T44J140</g:mpn>
+      <g:condition>new</g:condition>
+    </item>
+    <item>
+      <g:id>100703</g:id>
+      <g:title>Epson T44J2 Cyan 700 ml (match kun via producentnummer + brand-alias)</g:title>
+      <g:link>https://testshop-nord.example/p/100703</g:link>
+      <g:availability>in_stock</g:availability>
+      <g:price>2039.68 DKK</g:price>
+      <g:brand>EpsonPrinter</g:brand>
+      <g:mpn>C13T44J24N</g:mpn>
+      <g:condition>new</g:condition>
+    </item>
+    <item>
+      <g:id>100704</g:id>
+      <g:title>Epson SC-P7500 brugt demo-model</g:title>
+      <g:link>https://testshop-nord.example/p/100704</g:link>
+      <g:availability>in_stock</g:availability>
+      <g:price>29995.00 DKK</g:price>
+      <g:brand>EpsonPrinter</g:brand>
+      <g:gtin>2000000000077</g:gtin>
+      <g:condition>used</g:condition>
+    </item>
+    <item>
+      <g:id>100705-Black</g:id>
+      <g:title>Galleriramme sort A4 (findes ikke i masteren)</g:title>
+      <g:link>https://testshop-nord.example/p/100705</g:link>
+      <g:availability>in_stock</g:availability>
+      <g:price>220.83 DKK</g:price>
+      <g:brand>Testbrand</g:brand>
+      <g:gtin>2000000000138</g:gtin>
+      <g:mpn>GA-0001</g:mpn>
+      <g:condition>new</g:condition>
+    </item>
+    <item>
+      <g:id>100706</g:id>
+      <g:title>Epson Enhanced Matte 24" rulle</g:title>
+      <g:link>https://testshop-nord.example/p/100706</g:link>
+      <g:availability>backorder</g:availability>
+      <g:price>899.00 DKK</g:price>
+      <g:brand>EpsonPapir</g:brand>
+      <g:gtin>2000000000053</g:gtin>
+      <g:condition>new</g:condition>
+    </item>
+    <item>
+      <g:id>100707</g:id>
+      <g:title>Vare uden pris</g:title>
+      <g:link>https://testshop-nord.example/p/100707</g:link>
+      <g:availability>in_stock</g:availability>
+      <g:price></g:price>
+      <g:brand>EpsonPrinter</g:brand>
+      <g:gtin>2000000000046</g:gtin>
+      <g:condition>new</g:condition>
+    </item>
+  </channel>
+</rss>

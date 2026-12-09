@@ -1,0 +1,4 @@
+id	title	link	price	availability	brand	gtin	mpn	condition
+PL-1	Epson T44J3 Vivid Magenta 700 ml	https://tusz-test.example/1	1.149,00 PLN	in_stock	Epson	8715946727745	C13T44J340	new
+PL-2	Epson T44Q3 Vivid Magenta 350 ml	https://tusz-test.example/2	639.00 PLN	preorder	Epson	2000000000046		new
+PL-3	Epson Archival Matte A4 50 ark	https://tusz-test.example/3	89.00 EUR	in_stock	Epson	2000000000060		new
